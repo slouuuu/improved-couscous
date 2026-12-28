@@ -1,0 +1,10 @@
+aiohttp>=3.10,<4
+PyYAML>=6,<7
+shazamio>=0.9,<0.10
+soundcard>=0.4.4,<0.5
+winrt-runtime>=4.2,<5; sys_platform == "win32"
+winrt-Windows.Foundation>=4!10.0.28000; sys_platform == "win32"
+winrt-Windows.Foundation.Collections>=4!10.0.28000; sys_platform == "win32"
+winrt-Windows.Media.Control>=4!10.0.28000; sys_platform == "win32"
+winrt-Windows.Storage.Streams>=4!10.0.28000; sys_platform == "win32"
+dbus-fast>=2.20,<6; sys_platform == "linux"

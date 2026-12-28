@@ -1,0 +1,15 @@
+/* The page for when nothing plays: the date, the time, one line of weather. Nothing else. */
+#rest{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .9s,transform 2s ease-in-out}
+#date{font-size:calc(var(--u)*3.1);font-weight:600;letter-spacing:-.005em;opacity:.82}
+#time{font-size:calc(var(--u)*33);font-weight:600;letter-spacing:-.045em;line-height:.98;white-space:nowrap;margin:calc(var(--u)*-.2) 0 calc(var(--u)*1)}
+#time span{display:inline-block}
+#time span:last-child{letter-spacing:0}
+#time .colon{transform:translateY(-.065em);margin:0 -.02em}
+#time .new{animation:rise .8s cubic-bezier(.2,.9,.3,1)}
+@keyframes rise{from{transform:translateY(.1em);opacity:0}}
+#air{display:flex;align-items:center;gap:.45em;font-size:calc(var(--u)*2.7);font-weight:550;opacity:.82;min-height:1.5em}
+#air svg{width:1.5em;height:1.5em}
+#shade{transition:background 1.2s}
+#shade.calm{background:rgba(4,4,10,.5)}
+@media (max-aspect-ratio:1/1){#date{font-size:5vw}#time{font-size:33vw;margin:0 0 2vw}#air{font-size:4.6vw}}
+@media (prefers-reduced-motion:reduce){#time .new{animation:none}}

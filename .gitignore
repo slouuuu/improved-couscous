@@ -1,0 +1,9 @@
+# Belongs to one device: settings, timers, downloads. Never goes into the repo.
+config.json
+timers.json
+timers.new
+.venv/
+voice/
+soloist/
+__pycache__/
+.pytest_cache/

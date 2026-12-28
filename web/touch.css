@@ -1,0 +1,42 @@
+/* Buttons and gestures. Hidden until someone touches the screen or moves the mouse. */
+body{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body.awake{cursor:default}
+button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+button svg{display:block;fill:#fff}
+button:focus-visible{outline:.2em solid #fff;outline-offset:-.2em}
+#ctl{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:4%;background:rgba(0,0,0,.42);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.awake .can-play #ctl{opacity:1;visibility:visible;transition:opacity .2s}
+#ctl button{width:27%;aspect-ratio:1;border-radius:50%;transition:transform .35s cubic-bezier(.2,1.4,.4,1),background .2s,opacity .2s}
+#ctl button svg{width:58%;height:58%}
+#ctl #toggle{width:33%}#ctl #toggle svg{width:72%;height:72%}
+#ctl button:active{transform:scale(.86);background:rgba(255,255,255,.16);transition-duration:.08s}
+#toggle .go,.paused #toggle .halt{display:none}.paused #toggle .go{display:block}
+.stage:not(.can-next) #next,.stage:not(.can-prev) #prev{opacity:.3;pointer-events:none}
+/* the bar grows, and shows times, while the buttons are up */
+#bar{overflow:visible;position:relative;transition:transform .25s}
+#fill{border-radius:inherit}
+#bar::before{content:"";position:absolute;inset:calc(var(--u)*-2.4) 0}
+.can-seek #bar{cursor:pointer}
+.awake .can-seek #bar{transform:scaleY(2)}
+#bar.held{transform:scaleY(2.6)!important}
+#clocks{position:absolute;left:0;right:0;top:100%;display:flex;justify-content:space-between;font-size:calc(var(--u)*1.5);font-weight:600;font-variant-numeric:tabular-nums;padding-top:calc(var(--u)*1);opacity:0;transition:opacity .3s}
+#track{position:relative}
+.awake .can-play #clocks{opacity:.8}
+.can-seek .line:not(.dots){cursor:pointer}
+.can-seek .line:not(.on):active{opacity:.85}
+@media (hover:hover){.awake .can-seek .line:not(.on):hover{opacity:.75}}
+.browse .line{filter:none!important}
+.browse .line:not(.on){opacity:.62}
+#full{position:fixed;z-index:3;top:calc(var(--u)*2);right:calc(var(--u)*2);width:calc(var(--u)*5);height:calc(var(--u)*5);border-radius:50%;opacity:0;pointer-events:none;transition:opacity .3s}
+#full svg{width:52%;height:52%}
+.awake #full{opacity:.75;pointer-events:auto}
+@media (max-aspect-ratio:1/1){
+ #clocks{font-size:3vw;padding-top:1.6vw}
+ #full{width:11vw;height:11vw;top:auto;bottom:4vw;right:4vw}
+ /* the cover is too small for buttons here, so they float at the bottom */
+ .stage:not(.wordless) #cover{overflow:visible;transform:none!important}
+ .stage:not(.wordless) #cover img{border-radius:inherit}
+ .stage:not(.wordless) #ctl{position:fixed;inset:auto 0 5vh;margin:auto;width:62vw;height:21vw;border-radius:99vw;background:rgba(20,16,30,.72)}
+}
+#cover img{pointer-events:none}
+.wordless #track{align-self:start}

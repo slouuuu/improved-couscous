@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Now Playing</title>
+<link rel="icon" href="/static/awake.png">
+<style>
+@font-face{font-family:Figtree;src:url(/static/fonts/figtree-latin-ext-wght-normal.woff2) format("woff2");font-weight:300 900;unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:Figtree;src:url(/static/fonts/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2122}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#0b0a10;color:#fff}
+body{font-family:Figtree,"Google Sans",Roboto,"Segoe UI",sans-serif;--u:min(1vw,1.7067vh);cursor:none}
+#glow,#flow,#shade{position:fixed;inset:0;width:100%;height:100%}
+#flow{transition:opacity 1s}
+#shade{background:rgba(6,4,12,.3)}
+.off{opacity:0!important;pointer-events:none}
+
+#stage{position:fixed;inset:0;transition:opacity .8s}
+#card{position:absolute;left:calc(var(--u)*5);top:50%;width:calc(var(--u)*33);transform:translateY(-50%);transition:left .9s cubic-bezier(.3,.8,.3,1),width .9s cubic-bezier(.3,.8,.3,1)}
+#cover{width:100%;aspect-ratio:1;border-radius:calc(var(--u)*1.4);overflow:hidden;position:relative;background:rgba(255,255,255,.1);box-shadow:0 calc(var(--u)*1.6) calc(var(--u)*5) rgba(0,0,0,.4);transition:transform .7s cubic-bezier(.3,1.3,.5,1)}
+#cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s}
+#cover img.in{opacity:1}
+.paused #cover{transform:scale(.92)}
+#title{font-size:calc(var(--u)*2.9);font-weight:750;line-height:1.15;margin-top:calc(var(--u)*2.2);text-wrap:balance;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#artist{font-size:calc(var(--u)*2.1);font-weight:500;opacity:.75;margin-top:calc(var(--u)*.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar{height:calc(var(--u)*.5);border-radius:99px;background:rgba(255,255,255,.22);margin-top:calc(var(--u)*1.7);overflow:hidden}
+#fill{height:100%;background:#fff;transform-origin:0 0;transform:scaleX(0)}
+
+/* no lyrics: the song itself gets the whole screen */
+.wordless #card{left:calc(var(--u)*8);width:calc(100vw - var(--u)*16);display:grid;grid-template-columns:calc(var(--u)*40) 1fr;grid-template-rows:1fr auto auto 1fr;column-gap:calc(var(--u)*5);align-content:center}
+.wordless #cover{grid-row:1/5}
+.wordless #title{font-size:calc(var(--u)*5.6);align-self:end;margin:0;-webkit-line-clamp:3;padding-bottom:.08em}
+.wordless #artist{font-size:calc(var(--u)*3.2);margin-top:calc(var(--u)*1)}
+.wordless #bar{align-self:start;margin-top:calc(var(--u)*3)}
+
+#words{position:absolute;left:calc(var(--u)*41);right:calc(var(--u)*2.5);top:0;bottom:0;overflow:hidden;-webkit-mask-image:linear-gradient(transparent 2%,#000 15%,#000 80%,transparent 98%);mask-image:linear-gradient(transparent 2%,#000 15%,#000 80%,transparent 98%);transition:opacity .6s}
+/* Every row travels on its own, the lower ones a moment later, so the list ripples. */
+.line{position:absolute;left:calc(var(--u)*2);right:0;top:0;font-size:calc(var(--u)*4.7);font-weight:700;line-height:1.18;letter-spacing:-.012em;padding:.4em 0;opacity:.45;overflow-wrap:anywhere;will-change:transform;
+ transition:transform var(--d,.75s) cubic-bezier(.4,.1,0,1) var(--w,0s),opacity .4s,filter .4s}
+.line.sung{opacity:.34}
+/* Words of the active line start as dim as the line was, so the switch itself must not fade. */
+.line.on{opacity:1}
+.line.on.timed{transition:transform var(--d,.75s) cubic-bezier(.4,.1,0,1) var(--w,0s),opacity 0s,filter .3s}
+.line.jump{transition:none!important}
+.soft .line{filter:blur(var(--b,0px))}
+.soft .line.on{filter:blur(0px)}
+.w{display:inline-block;white-space:pre}
+.u{display:inline-block;white-space:pre;position:relative;transform-origin:50% 80%;padding:.09em 0;margin:-.09em 0;transition:transform .7s cubic-bezier(.3,.1,.2,1)}
+.on .u{transition:none;will-change:transform;color:transparent;-webkit-background-clip:text;background-clip:text;
+ background-image:linear-gradient(90deg,#fff calc(var(--e,-9em) - .44em),rgba(255,255,255,.45) calc(var(--e,-9em) + .44em))}
+.on.rtl .u{background-image:linear-gradient(-90deg,#fff calc(var(--e,-9em) - .44em),rgba(255,255,255,.45) calc(var(--e,-9em) + .44em))}
+.dots{opacity:1}
+.dots.closed{padding:0;height:0;visibility:hidden}
+.dots i{display:inline-block;width:.42em;height:.42em;border-radius:50%;background:#fff;margin-right:.26em;opacity:.35;will-change:transform}
+.dots p{display:inline-block;transform-origin:50% 50%;line-height:1}
+
+#lost{position:fixed;left:0;right:0;bottom:calc(var(--u)*2);text-align:center;font-size:calc(var(--u)*1.9);opacity:.75}
+
+/* phones held upright */
+@media (max-aspect-ratio:1/1){
+ body{--u:min(1.7vw,1.1vh)}
+ #card,.wordless #card{left:7vw;width:86vw;top:5vh;transform:none;display:grid;grid-template-columns:22vw 1fr;column-gap:4vw;align-content:start}
+ #cover{grid-row:1/4}#title,.wordless #title{font-size:5.6vw;margin:0;align-self:end}#artist,.wordless #artist{font-size:4vw}#bar,.wordless #bar{margin-top:2.4vw}
+ .wordless #card{top:50%;transform:translateY(-50%);grid-template-columns:1fr;grid-template-rows:none}.wordless #cover{grid-row:auto;margin-bottom:6vw}.wordless #title{font-size:8vw}.wordless #artist{font-size:5vw}
+ #words{left:calc(7vw - var(--u)*2);right:5vw;top:18vh}.line{font-size:7.6vw}
+}
+@media (prefers-reduced-motion:reduce){.line,#card,#cover{transition-duration:.01s}}
+</style>
+<link rel="stylesheet" href="/static/clock.css">
+<link rel="stylesheet" href="/static/touch.css">
+<link rel="stylesheet" href="/static/voice.css">
+</head>
+<body>
+<canvas id="glow" width="64" height="38"></canvas><canvas id="flow" class="off" hidden></canvas><div id="shade"></div>
+<main id="stage" class="off wordless">
+  <section id="card"><div id="cover"></div><h1 id="title"></h1><p id="artist"></p><div id="bar"><div id="fill"></div></div></section>
+  <section id="words" class="off"><div id="roll"></div></section>
+</main>
+<section id="rest"></section>
+<div id="lost" hidden>Lost the PC. Reconnecting…</div>
+
+<script src="/static/clock.js"></script>
+<script src="/static/touch.js"></script>
+<script src="/static/voice.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const stage = $("stage"), roll = $("roll"), words = $("words");
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+roll.classList.add("soft");
+let key = null, artUrl = "", linesId = "", lines = [], rows = [];
+let base = 0, baseAt = 0, playing = false, duration = 0;
+
+/* ---------- position ---------- */
+function position() { return base + (playing ? (performance.now() - baseAt) / 1000 : 0); }
+function setClock(m) {
+  setCan(m.can || []);
+  if (m.type === "clock" && performance.now() < trustUntil) return; // the player is still catching up with a touch
+  const before = position(), wasPlaying = playing;
+  playing = m.playing; duration = m.duration || 0;
+  // Small corrections would make the lyrics stutter; ignore them.
+  if (wasPlaying === playing && Math.abs(before - m.position) < 0.25) base = before;
+  else base = m.position;
+  baseAt = performance.now();
+  stage.classList.toggle("paused", !playing);
+}
+
+/* ---------- lyrics ----------
+   Three things move:
+   - the light: one soft edge that runs along each row of the line without stopping between words
+   - the lift:  a word springs up when it is reached, and stays up until the line is over
+   - the swell: letters of a long held word grow and glow in turn, pushing the others aside */
+const FADE = .88, LIFT = .06, SWELL = .15; // in em, em, share
+const LEAD = .3;                           // the list starts moving this long before a line begins
+const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// A damped spring let go at 0, `s` seconds later: 0 -> 1 with a hint of overshoot.
+function spring(s) {
+  if (s <= 0) return 0;
+  const w = 5.6, z = .8, q = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * s) * (Math.cos(q * s) + z * w / q * Math.sin(q * s));
+}
+
+let song = []; // per line: null or { words:[{t,end,units:[{el,...}]}], ready }
+let focus = -2, offsets = [], heights = [];
+
+function buildWords(row, l) {
+  const list = [];
+  if (/[\u0590-\u08ff]/.test(l.text)) { row.classList.add("rtl"); row.dir = "rtl"; }
+  row.classList.add("timed");
+  let group = null;
+  for (const w of l.words) {
+    // Pieces without a space between them are syllables of one word: keep them on one row.
+    if (!group) { group = document.createElement("span"); group.className = "w"; row.append(group); }
+    const text = w.text.trimEnd(), d = w.end - w.t;
+    const held = !l.guess && d >= .9 && text.length > 1 && text.length <= 12 && /^[\p{Script=Latin}'’,.!?]+$/u.test(text);
+    const word = { t: w.t, end: w.end, held, units: [] };
+    for (const part of held ? [...text] : [text]) {
+      const el = document.createElement("span");
+      el.className = "u"; el.textContent = part; group.append(el);
+      word.units.push({ el, x: 0, w: 0, e: null, tf: "" });
+    }
+    list.push(word);
+    if (text !== w.text) { row.append(" "); group = null; }
+  }
+  return { words: list, ready: false };
+}
+// Find where every word sits, and plan the light's path along each row.
+function measure(i) {
+  const s = song[i], row = rows[i], rtl = row.classList.contains("rtl");
+  const em = parseFloat(getComputedStyle(row).fontSize), fade = FADE * em, width = row.clientWidth;
+  let path = null, last = null, top = null;
+  for (const word of s.words) {
+    for (const u of word.units) {
+      u.w = u.el.offsetWidth;
+      u.x = rtl ? width - u.el.offsetLeft - u.w : u.el.offsetLeft;
+    }
+    const a = word.units[0], b = word.units[word.units.length - 1], y = a.el.offsetTop;
+    word.x0 = a.x; word.x1 = b.x + b.w;
+    if (top === null || y > top + em * .5) {
+      if (last) last.to = last.x1 + fade / 2; // a row ends fully lit
+      path = []; top = y; last = null;
+    }
+    word.from = Math.max(last ? last.to : -Infinity, word.x0 - fade / 2);
+    // Leave the light a little short, so the next word picks it up mid-stride.
+    word.to = Math.max(word.from, word.x1 - fade * .22);
+    word.path = path; path.push(word); last = word;
+  }
+  if (last) last.to = last.x1 + fade / 2;
+  s.em = em; s.fade = fade; s.ready = true;
+}
+function lightAt(path, pos) {
+  let at = -Infinity;
+  for (const w of path) {
+    if (pos < w.t) break;
+    at = Math.max(at, w.from + (w.to - w.from) * clamp((pos - w.t) / (w.end - w.t), 0, 1));
+  }
+  return at;
+}
+function sing(i, pos) {
+  const s = song[i];
+  if (!s.ready) measure(i);
+  let path = null, light = 0;
+  for (const word of s.words) {
+    if (word.path !== path) { path = word.path; light = lightAt(path, pos); }
+    const n = word.units.length, d = word.end - word.t;
+    let grow = null, total = 0;
+    if (word.held) {
+      const gap = Math.min(d * .4 / n, .4), rise = clamp(d * .55, .4, 1.4), fall = clamp(d, .8, 2);
+      const power = .35 + .65 * clamp(d - 1, 0, 1);
+      grow = word.units.map((u, k) => {
+        const at = pos - word.t - k * gap;
+        const g = power * (at < rise ? smooth(at / rise) : 1 - smooth((at - rise) / fall));
+        total += g * SWELL * u.w;
+        return g;
+      });
+    }
+    let before = 0;
+    word.units.forEach((u, k) => {
+      const e = clamp(light - u.x, -s.fade, u.w + s.fade);
+      if (e !== u.e) { u.e = e; u.el.style.setProperty("--e", e.toFixed(1) + "px"); }
+      if (calm) return;
+      const start = word.t + (word.held ? k * Math.min(d * .4 / n, .4) : 0);
+      const up = spring(pos - start) * LIFT;
+      let tf = `translate3d(0,${(-up).toFixed(4)}em,0)`;
+      if (grow) {
+        const g = grow[k], extra = g * SWELL * u.w;
+        const push = (before + extra / 2 - total / 2) * .8;
+        before += extra;
+        tf = `translate3d(${push.toFixed(2)}px,${(-up - g * .025).toFixed(4)}em,0) scale(${(1 + g * SWELL).toFixed(4)})`;
+        const glow = g > .01 ? `0 0 .22em rgba(255,255,255,${(g * .6).toFixed(3)})` : "";
+        if (glow !== u.glow) { u.glow = glow; u.el.style.textShadow = glow; }
+      }
+      if (tf !== u.tf) { u.tf = tf; u.el.style.transform = tf; }
+    });
+  }
+}
+function rest(i) {
+  if (!song[i]) return;
+  for (const w of song[i].words) for (const u of w.units) {
+    u.el.style.transform = u.el.style.textShadow = ""; u.el.style.removeProperty("--e");
+    u.e = null; u.tf = u.glow = "";
+  }
+}
+
+function buildLines(raw) {
+  lines = [];
+  if (raw.length && raw[0].t > 4) lines.push({ t: 0, dots: true });
+  raw.forEach((l, i) => {
+    const next = raw[i + 1];
+    if (!l.text) { if (next && next.t - l.t > 3) lines.push({ t: l.t, dots: true }); return; }
+    lines.push(l);
+    // No blank line in the file, but the singing clearly stops: that is a break too.
+    const end = l.words && !l.guess ? l.words[l.words.length - 1].end : 0;
+    if (end && next && next.text && next.t - end > 5) lines.push({ t: end + .4, dots: true });
+  });
+  roll.textContent = "";
+  song = [];
+  rows = lines.map((l, i) => {
+    const el = document.createElement("div");
+    el.className = "line";
+    song[i] = null;
+    if (l.dots) {
+      el.classList.add("dots", "closed");
+      const p = document.createElement("p");
+      for (let n = 0; n < 3; n++) p.append(document.createElement("i"));
+      el.append(p);
+    } else if (l.words) song[i] = buildWords(el, l);
+    else el.textContent = l.text;
+    roll.append(el);
+    return el;
+  });
+  lines.forEach((l, i) => {
+    const next = lines[i + 1] ? lines[i + 1].t : Infinity;
+    const sung = l.words ? l.words[l.words.length - 1].end : 0;
+    l.end = Math.max(next, Math.min(sung, next + 1.2)); // singers overlap their own lines
+    l.on = false;
+  });
+  focus = -2; browsing = null;
+  const has = lines.some(l => !l.dots);
+  stage.classList.toggle("wordless", !has);
+  words.classList.toggle("off", !has);
+}
+function place(jump) {
+  if (!rows.length || focus === -2) return;
+  const f = Math.max(focus, 0);
+  rows.forEach((el, n) => { if (lines[n].dots) el.classList.toggle("closed", n !== f); });
+  let y = 0;
+  rows.forEach((el, n) => { offsets[n] = y; heights[n] = el.offsetHeight; y += heights[n]; });
+  const tall = words.clientHeight;
+  const home = browsing !== null ? browsing : tall * .42 - offsets[f] - heights[f] / 2;
+  homeNow = home;
+  const free = lines[f + 1] ? lines[f + 1].t - lines[f].t : 1;
+  const time = clamp(free * .9, .4, .78);
+  rows.forEach((el, n) => {
+    const away = Math.abs(n - f), top = home + offsets[n], near = top > -1.2 * tall && top < 2.2 * tall;
+    // Rows far off screen just jump; that keeps slow devices smooth.
+    el.classList.toggle("jump", jump || !near);
+    el.style.visibility = near && !(lines[n].dots && n !== f) ? "visible" : "hidden";
+    el.style.setProperty("--d", time.toFixed(2) + "s");
+    el.style.setProperty("--w", (n > f ? .07 * (1 - .62 ** (n - f)) + .012 * Math.min(n - f, 5) : 0).toFixed(3) + "s");
+    el.style.setProperty("--b", (.028 * Math.min(away, 5.4)).toFixed(3) + "em");
+    el.style.transform = `translate3d(0,${(home + offsets[n]).toFixed(1)}px,0)`;
+  });
+}
+function remeasure() { song.forEach(s => { if (s) s.ready = false; }); place(true); }
+function showDots(i, pos) {
+  const l = lines[i], end = lines[i + 1] ? lines[i + 1].t - LEAD : l.t + 3, len = Math.max(end - l.t, .5);
+  const p = rows[i].firstChild, left = end - pos;
+  // Pop in, breathe, and swell once before vanishing.
+  const show = spring((pos - l.t + .15) * 1.6) * smooth(left / .22);
+  const breath = calm ? 0 : .06 * Math.sin((pos - l.t) * 2.4) + .14 * smooth((.55 - left) / .3);
+  p.style.transform = `scale(${Math.max(show * (1 + breath), 0).toFixed(3)})`;
+  p.style.opacity = clamp(show, 0, 1).toFixed(3);
+  [...p.children].forEach((d, n) => {
+    const part = clamp((pos - l.t) / (len * .92) * 3 - n, 0, 1);
+    d.style.opacity = (.35 + .65 * smooth(part * 1.4)).toFixed(3);
+    if (!calm) d.style.transform = `translate3d(0,${(-.12 * Math.sin(part * Math.PI)).toFixed(3)}em,0) scale(${(.8 + .2 * smooth(part) + .1 * Math.sin(part * Math.PI)).toFixed(3)})`;
+  });
+}
+function showLine(pos) {
+  let f = -1;
+  while (f + 1 < lines.length && lines[f + 1].t <= pos + LEAD) f++;
+  if (f !== focus) {
+    const jump = focus === -2 || Math.abs(f - focus) > 3;
+    focus = f;
+    place(jump);
+  }
+  lines.forEach((l, i) => {
+    const on = pos >= l.t && pos < l.end, el = rows[i];
+    if (on !== l.on) { l.on = on; el.classList.toggle("on", on); if (!on) rest(i); }
+    const sung = pos >= l.end;
+    if (sung !== !!l.sung) { l.sung = sung; el.classList.toggle("sung", sung); }
+    if (on && song[i]) sing(i, pos);
+    if (l.dots && i === Math.max(focus, 0)) showDots(i, pos);
+  });
+}
+
+/* ---------- cover and moving background ----------
+   Kawarp (MIT, by Better Lyrics) melts the cover into a flowing picture on the graphics chip.
+   Where that fails or runs too slowly, simple drifting blobs on a tiny canvas take over. */
+let flow = null, flowTime = Math.random() * 200, flowRate = 1, flowAt = 0, artImage = null;
+let slow = 0, still = false;
+function endFlow() { flow = null; $("flow").hidden = true; }
+import("/static/kawarp/index.js").then(({ Kawarp }) => {
+  const c = $("flow");
+  c.width = 960; c.height = 540; // it is a blur: small is enough
+  flow = new Kawarp(c, { warpIntensity: 1, blurPasses: 8, saturation: 1.5, tintIntensity: 0, dithering: .008, transitionDuration: 1200 });
+  c.addEventListener("webglcontextlost", endFlow);
+  c.hidden = false;
+  if (artImage) flow.loadImageElement(artImage);
+}).catch(endFlow);
+function paintFlow(ms) {
+  const dt = Math.min((ms - flowAt) / 1000, .1), gap = ms - flowAt;
+  flowAt = ms;
+  if (gap < 400) slow = slow * .985 + (gap > 55 ? .015 : 0);
+  if (slow > .6) { roll.classList.remove("soft"); return endFlow(); } // too much for this device
+  flowRate += ((still ? 0 : calm ? .1 : clockOn ? .35 : playing ? 1.4 : .1) - flowRate) * Math.min(dt / .6, 1);
+  flowTime += dt * flowRate;
+  try { flow.renderFrame(flowTime); } catch (e) { endFlow(); }
+}
+const glow = $("glow").getContext("2d");
+let now = null, prev = null, fade = 1;
+function tiny(img) {
+  const c = document.createElement("canvas"); c.width = c.height = 32;
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+  // Halve step by step: one big jump to 12px would pick single stray pixels.
+  let src = img, size = 192;
+  while (size > 12) {
+    const s = document.createElement("canvas"); s.width = s.height = size;
+    s.getContext("2d").drawImage(src, 0, 0, size, size); src = s; size /= 2;
+  }
+  g.drawImage(src, 0, 0, 32, 32);
+  // Fade to nothing at the rim, so no square corners show up on screen.
+  const rim = g.createRadialGradient(16, 16, 3, 16, 16, 16);
+  rim.addColorStop(0, "#000"); rim.addColorStop(.55, "rgba(0,0,0,.75)"); rim.addColorStop(1, "transparent");
+  g.globalCompositeOperation = "destination-in"; g.fillStyle = rim; g.fillRect(0, 0, 32, 32);
+  return c;
+}
+function setBackdrop(image) {
+  stir(); // a cover, or the clock page's sky
+  prev = now; now = tiny(image); fade = 0; artImage = image;
+  if (flow) flow.loadImageElement(image);
+  $("flow").classList.remove("off");
+}
+function setArt(url) {
+  if (url === artUrl) return;
+  artUrl = url;
+  const old = [...$("cover").querySelectorAll("img")];
+  const drop = () => { old.forEach(o => o.classList.remove("in")); setTimeout(() => old.forEach(o => o.remove()), 1000); };
+  if (!url) { drop(); return; } // keep the old colours until the new cover is here
+  const img = new Image();
+  img.alt = "";
+  img.onload = () => {
+    if (artUrl !== url) return;
+    $("cover").append(img); void img.offsetWidth; img.classList.add("in"); drop();
+    setBackdrop(img);
+  };
+  img.onerror = () => { if (artUrl === url) artUrl = ""; };
+  img.src = url;
+}
+function wash(c, t, alpha) {
+  if (!c || alpha <= 0) return;
+  glow.globalAlpha = alpha;
+  for (const [x, y, size, speed] of [[32, 19, 130, .05], [12, 8, 74, -.08], [54, 30, 78, .065]]) {
+    glow.save();
+    glow.translate(x + Math.sin(t * speed * 3) * 7, y + Math.cos(t * speed * 2.3) * 5);
+    glow.rotate(t * speed);
+    glow.drawImage(c, -size / 2, -size / 2, size, size);
+    glow.restore();
+    glow.globalAlpha = alpha * .85;
+  }
+}
+function paintGlow(t) {
+  if (fade < 1) fade = Math.min(1, fade + .06);
+  glow.globalAlpha = 1; glow.fillStyle = "#15121f"; glow.fillRect(0, 0, 64, 38);
+  wash(prev, t, 1 - fade); wash(now, t, fade);
+}
+
+/* ---------- frame loop ---------- */
+let lastGlow = 0, busyAt = performance.now();
+/* Drawing is what costs power. While music plays the picture moves; half a minute after it
+   stops, the background comes to a standstill and nothing is drawn until something happens. */
+function stir() { busyAt = performance.now(); }
+function frame(ms) {
+  if (key !== null && playing || document.body.classList.contains("awake") || document.body.classList.contains("talking")) busyAt = ms;
+  const quiet = ms - busyAt;
+  if (quiet > 34000) { flowAt = lastGlow = ms; return void setTimeout(() => requestAnimationFrame(frame), 400); }
+  still = quiet > 30000; // the last seconds: slow down gently
+  requestAnimationFrame(frame);
+  if (flow && now) paintFlow(ms);
+  else if (ms - lastGlow > 60) { lastGlow = ms; paintGlow(ms / 1000); }
+  if (key === null) return;
+  const pos = position();
+  showProgress(pos);
+  if (lines.length) showLine(pos);
+}
+requestAnimationFrame(frame);
+
+addEventListener("resize", remeasure);
+if (document.fonts) document.fonts.ready.then(remeasure);
+
+/* ---------- messages from the PC ---------- */
+function onMessage(m) {
+  if (m.type === "voice" || (m.type === "track" || m.type === "idle") && !clockOnly) stir();
+  if (m.type === "clock") return setClock(m);
+  if (m.type === "info") { document.body.classList.toggle("has-voice", m.voice); return setInfo(m); }
+  if (m.type === "voice") return setVoice(m);
+  if (m.type === "timers") return setTimers(m);
+  const idle = m.type === "idle" || clockOnly;
+  stage.classList.toggle("off", idle);
+  $("rest").classList.toggle("off", !idle);
+  showClock(idle);
+  if (idle) { key = artUrl = null; return; }
+  if (m.key !== key) { key = m.key; trustUntil = 0; base = m.position; baseAt = performance.now(); }
+  setClock(m);
+  $("title").textContent = m.title;
+  $("artist").textContent = m.artist;
+  $("bar").style.visibility = m.duration ? "" : "hidden";
+  setArt(m.art);
+  const id = m.key + m.lines.length;
+  if (id !== linesId) { linesId = id; buildLines(m.lines); }
+}
+const clockOnly = new URLSearchParams(location.search).has("clock");
+startClock();
+startTouch();
+startVoice();
+/* The PC may switch this screen off when it's quiet, but only while this page is in front. */
+let toldAt = 0, lock = null;
+const kiosk = new URLSearchParams(location.search).has("kiosk");
+function tellFront(touched) {
+  if (touched && performance.now() - toldAt < 1500) return;
+  if (touched) toldAt = performance.now();
+  if (socket && socket.readyState === 1) socket.send(JSON.stringify({ front: document.hasFocus() && !document.hidden, touched }));
+}
+for (const e of ["focus", "blur"]) addEventListener(e, () => tellFront(false));
+for (const e of ["pointerdown", "pointermove", "keydown"]) addEventListener(e, () => tellFront(true), { passive: true });
+async function stayAwake() { // on a dedicated display, keep the device itself from locking or sleeping
+  if (!kiosk || document.hidden || lock || !navigator.wakeLock) return;
+  try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; setTimeout(stayAwake, 5000); }); } catch (e) { lock = null; }
+}
+document.addEventListener("visibilitychange", () => { tellFront(false); stayAwake(); });
+stayAwake();
+let lostTimer;
+function connect() {
+  const ws = socket = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => tellFront(false);
+  ws.onmessage = e => { clearTimeout(lostTimer); lostTimer = 0; $("lost").hidden = true; onMessage(JSON.parse(e.data)); };
+  ws.onclose = () => {
+    if (!lostTimer) lostTimer = setTimeout(() => $("lost").hidden = false, 4000);
+    setTimeout(connect, 2000);
+  };
+}
+connect();
+
+</script>
+</body>
+</html>

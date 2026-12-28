@@ -1,0 +1,59 @@
+/* The orb, the timers, and the ringing screen. */
+/* While it listens, the page steps back; once there are words, it makes room for them. */
+#stage,#rest,#timers{transition:opacity .45s,transform .7s cubic-bezier(.2,.9,.3,1)}
+.talking #stage,.talking #rest{opacity:.4}
+.words #stage,.words #rest,.words #timers{opacity:.07}
+.ringing #stage,.ringing #rest,.ringing #timers{opacity:0}
+#talk{position:fixed;inset:0;z-index:5;pointer-events:none;display:grid;place-content:center;justify-items:center;padding:0 7vw calc(var(--u)*9);opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+#talk::before{content:"";position:absolute;inset:55% 0 0;background:radial-gradient(60% 100% at 50% 100%,rgba(122,107,255,.5),rgba(70,217,255,.12) 55%,transparent)}
+#talk.up{opacity:1;visibility:visible;transition:opacity .35s}
+#talk:not(.up) #orb,#talk:not(.up) #orb i{animation:none} /* an unseen animation still costs power */
+#said{font-size:calc(var(--u)*2.6);font-weight:550;opacity:.66;text-align:center;text-wrap:balance}
+#said::first-letter{text-transform:uppercase}
+#reply{font-size:calc(var(--u)*5);font-weight:680;letter-spacing:-.015em;line-height:1.2;text-align:center;text-wrap:balance;max-width:18em;margin-top:calc(var(--u)*1.2)}
+#said:empty,#reply:empty{display:none}
+#orb{width:calc(var(--u)*9);height:calc(var(--u)*9);position:absolute;bottom:calc(var(--u)*4);left:calc(50% - var(--u)*4.5);transform:scale(var(--s,1));transition:transform .12s linear}
+#orb i{position:absolute;inset:0;border-radius:50%;mix-blend-mode:screen;filter:blur(calc(var(--u)*.9));animation:spin 5s linear infinite}
+#orb i:nth-child(1){background:radial-gradient(circle at 32% 38%,#46d9ff,transparent 62%)}
+#orb i:nth-child(2){background:radial-gradient(circle at 68% 40%,#ff5fa8,transparent 62%);animation-duration:7s;animation-direction:reverse}
+#orb i:nth-child(3){background:radial-gradient(circle at 50% 70%,#7a6bff,transparent 64%);animation-duration:9s}
+#orb i:nth-child(4){inset:30%;background:#fff;opacity:.8;filter:blur(calc(var(--u)*1));animation:none}
+#talk.thinking #orb i{animation-duration:1.1s}
+#talk.thinking #orb{animation:breathe 1s ease-in-out infinite alternate}
+#talk.answer #orb{transform:scale(.62)}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes breathe{from{transform:scale(.72)}to{transform:scale(.9)}}
+#mic{position:fixed;z-index:3;bottom:calc(var(--u)*2);right:calc(var(--u)*2);width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:50%;background:rgba(255,255,255,.16);opacity:0;pointer-events:none;transition:opacity .3s}
+#mic svg{width:50%;height:50%}
+.has-voice.awake #mic{opacity:.9;pointer-events:auto}
+#timers{position:fixed;z-index:3;top:calc(var(--u)*2.4);left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--u)*1.2)}
+.timer{display:flex;align-items:center;gap:calc(var(--u)*1.1);padding:calc(var(--u)*.7) calc(var(--u)*1.9) calc(var(--u)*.7) calc(var(--u)*.8);border-radius:99vw;background:rgba(10,8,20,.46);font-size:calc(var(--u)*2.5);font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;animation:pop .5s cubic-bezier(.2,1.3,.4,1)}
+.timer svg{width:calc(var(--u)*3.4);height:calc(var(--u)*3.4);transform:rotate(-90deg)}
+.timer circle{fill:none;stroke:#ffb340;stroke-width:4;stroke-linecap:round}
+.timer circle:first-child{stroke:rgba(255,255,255,.2)}
+.timer span{font-weight:550;opacity:.75;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.timer button{display:none;font-size:calc(var(--u)*2.4);line-height:1;width:1.3em;height:1.3em;border-radius:50%;background:rgba(255,255,255,.2);margin-right:calc(var(--u)*-.8)}
+.awake .timer button{display:grid}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+#ring{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.2);animation:pop .5s cubic-bezier(.2,1,.3,1)}
+#ring[hidden]{display:none}
+#ring::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,170,60,.5),transparent 62%);animation:glow 1.1s ease-in-out infinite alternate}
+#ring.alarm::before{background:radial-gradient(circle at 50% 100%,rgba(255,196,120,.85),rgba(255,120,90,.35) 45%,transparent 78%)}
+@keyframes glow{from{opacity:.35}to{opacity:1}}
+#ring>*{position:relative}
+#ring b{font-size:calc(var(--u)*17);font-weight:640;letter-spacing:-.04em;line-height:1}
+#ring p{font-size:calc(var(--u)*3.6);font-weight:600}
+#ring p::first-letter{text-transform:uppercase}
+#ring div{display:flex;gap:calc(var(--u)*2);margin-top:calc(var(--u)*3)}
+#ring button{font-size:calc(var(--u)*3);font-weight:680;padding:calc(var(--u)*1.6) calc(var(--u)*5);border-radius:99vw;background:#fff;color:#14101f}
+#ring .later{background:rgba(255,255,255,.22);color:#fff}
+#ring .later[hidden]{display:none}
+#air .alarm{display:flex;align-items:center;gap:.3em;margin-left:.5em}
+#air .alarm svg{width:1.05em;height:1.05em;fill:#fff}
+@media (max-aspect-ratio:1/1){
+ #said{font-size:4.6vw}#reply{font-size:8vw}#orb{width:22vw;height:22vw;left:39vw;bottom:9vw}
+ .timer{font-size:4.6vw;padding:1.4vw 4vw 1.4vw 1.6vw;gap:2vw}.timer svg{width:7vw;height:7vw}#timers{top:auto;bottom:18vw;flex-direction:column}
+ #ring b{font-size:26vw}#ring p{font-size:6vw}#ring button{font-size:5vw;padding:3.4vw 9vw}#ring div{gap:4vw;margin-top:8vw}
+ #mic{width:13vw;height:13vw;left:4vw;right:auto;bottom:3vw}
+}
+@media (prefers-reduced-motion:reduce){#orb i,#ring::before{animation:none}}
